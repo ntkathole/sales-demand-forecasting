@@ -1,37 +1,35 @@
 # Feast Feature Store Configuration
-# For feast apply and materialize (file-based offline store)
-#
-# NAMESPACE: feast-trainer-demo
-#
-# Architecture:
-# - Registry: PostgreSQL (SQL-queryable)
-# - Offline Store: File (Parquet) - for apply/materialize
-# - Online Store: PostgreSQL (low-latency serving)
-#
-# NOTE: For distributed training with Ray, use feature_store_ray.yaml
 
 project: sales_forecasting
 
 provider: local
 
-# PostgreSQL registry for feature definitions
-registry:
-  registry_type: sql
-  path: postgresql://feast:feast123@postgres.feast-trainer-demo.svc.cluster.local:5432/feast
-  cache_ttl_seconds: 60
+registry: data/registry.db
 
-# File-based offline store (for feast apply/materialize)
+# Ray offline store configuration for distributed data processing
 offline_store:
-  type: file
+  type: ray
+  storage_path: data/ray_storage              # Path for storing Ray datasets
+  # Optimized settings for embedding workloads
+  broadcast_join_threshold_mb: 100            # Broadcast join threshold (MB)
+  max_parallelism_multiplier: 2               # Parallelism as multiple of CPU cores
+  target_partition_size_mb: 64                # Target partition size (MB)
+  enable_ray_logging: true                    # Enable Ray logging for debugging
+  ray_address: "127.0.0.1:10001"            # Ray cluster address (optional)
 
-# PostgreSQL online store for low-latency serving
+# Ray compute engine configuration for batch embedding processing
+batch_engine:
+  type: ray.engine
+  max_workers: 4                              # Maximum number of Ray workers
+  enable_optimization: true                   # Enable performance optimizations
+  broadcast_join_threshold_mb: 100            # Broadcast join threshold (MB)
+  target_partition_size_mb: 64                # Target partition size (MB)
+  window_size_for_joins: "1H"                 # Time window for distributed joins
+  ray_address: "127.0.0.1:10001"            # Ray cluster address (optional)
+  enable_ray_logging: true
+
 online_store:
-  type: postgres
-  host: postgres.feast-trainer-demo.svc.cluster.local
-  port: 5432
-  database: feast
-  db_schema: public
-  user: feast
-  password: feast123
-
+    type: sqlite
+    path: data/online_store.db
+    
 entity_key_serialization_version: 3

@@ -2,38 +2,18 @@
 Sales Demand Forecasting Feature Definitions
 
 This module defines Feast feature store resources for the Walmart-style sales forecasting use case.
-
-Architecture:
-- Registry: PostgreSQL (SQL-queryable)
-- Offline Store: File-based (Parquet) for apply/materialize
-- Online Store: PostgreSQL (low-latency serving)
-- Compute Engine: Ray (distributed get_historical_features)
-
-Entities:
-- store_id: Store identifier (1-45)
-- dept_id: Department identifier (1-10)
-
-Feature Views:
-- sales_features: Weekly sales with lag features, temporal, and economic indicators
-- store_features: Static store metadata (type, size, region)
-
-Feature Services:
-- training_features: Full feature set for model training (includes target)
-- inference_features: Features for inference (excludes target)
-
-Feature Importance (typical retail forecasting):
-- Lag_1, Lag_2        : 35% - Most predictive (recent history)
-- Rolling stats       : 28% - Trend and volatility
-- Week_of_year, Month : 18% - Seasonality patterns
-- Is_holiday          : 10% - Holiday effects
-- Economic indicators :  7% - External factors
-- Store features      :  2% - Store context
 """
 
+import os
 from datetime import timedelta
 from feast import Entity, FeatureView, Field, FileSource, FeatureService
 from feast.types import Float32, Int32, String
 
+# Data directory: FEAST_DATA_DIR for K8s (/shared/data), else feature_repo/data/
+_DATA_DIR = os.getenv(
+    "FEAST_DATA_DIR",
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "data")),
+)
 
 # =============================================================================
 # ENTITIES
@@ -55,17 +35,18 @@ dept_entity = Entity(
 
 
 # =============================================================================
-# DATA SOURCES (Parquet files on shared PVC - pre-sorted for fast PIT joins)
+# DATA SOURCES (Parquet files - pre-sorted for fast PIT joins)
+# Local: data/ next to feature_repo. K8s: set FEAST_DATA_DIR=/shared/data
 # =============================================================================
 
 sales_source = FileSource(
-    path="/shared/data/sales_features.parquet",
+    path=os.path.join(_DATA_DIR, "sales_features.parquet"),
     timestamp_field="event_timestamp",
     description="Weekly sales with optimized features (pre-sorted by entity + timestamp)",
 )
 
 store_source = FileSource(
-    path="/shared/data/store_features.parquet",
+    path=os.path.join(_DATA_DIR, "store_features.parquet"),
     timestamp_field="event_timestamp",
     description="Static store metadata",
 )
